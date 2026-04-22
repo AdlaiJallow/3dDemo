@@ -1,0 +1,5 @@
+{
+  "default_skill": "document-to-3d",
+  "output_format": "structured_markdown",
+  "strict_mode": true
+}

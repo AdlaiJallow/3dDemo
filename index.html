@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PMO File Clinic — 3D Simulation</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#060d1a; font-family:'Segoe UI',sans-serif; overflow:hidden; }
+  #c { width:100vw; height:100vh; display:block; }
+  #ui { position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:10; }
+
+  #topbar {
+    position:fixed; top:0; left:0; right:0;
+    background:linear-gradient(90deg,rgba(0,30,65,.97),rgba(0,15,40,.97));
+    border-bottom:2px solid #1a6fb5; padding:9px 18px;
+    display:flex; align-items:center; gap:18px; pointer-events:all;
+  }
+  #topbar h1 { color:#5db8ff; font-size:15px; font-weight:700; }
+  #topbar .sub { color:#6a9abf; font-size:11px; }
+
+  #steps-panel {
+    position:fixed; top:52px; right:14px;
+    background:rgba(4,12,28,.95); border:1px solid #1a3a5c;
+    border-radius:8px; padding:12px 14px; width:210px; pointer-events:all;
+    max-height:calc(100vh - 130px); overflow-y:auto;
+  }
+  #steps-panel h3 { color:#5db8ff; font-size:10px; text-transform:uppercase;
+    letter-spacing:1.2px; margin-bottom:8px; }
+  .si {
+    display:flex; align-items:center; gap:7px;
+    padding:5px 7px; border-radius:5px; margin-bottom:3px;
+    font-size:11px; color:#6a8baa; cursor:pointer; transition:all .15s;
+    pointer-events:all; border-left:3px solid transparent;
+  }
+  .si:hover { background:rgba(25,60,100,.5); color:#bde0ff; }
+  .si.active { background:rgba(20,80,140,.8); color:#fff; border-left-color:#5db8ff; }
+  .si.done { color:#3dd68c; border-left-color:#166534; }
+  .sn { width:17px; height:17px; border-radius:50%;
+    background:rgba(20,50,90,.9); display:flex; align-items:center;
+    justify-content:center; font-size:9px; font-weight:700;
+    flex-shrink:0; color:#5db8ff; }
+  .si.active .sn { background:#1a6fb5; color:#fff; }
+  .si.done .sn { background:#14532d; color:#3dd68c; }
+
+  #infobox {
+    position:fixed; bottom:56px; left:50%; transform:translateX(-50%);
+    background:rgba(4,12,28,.96); border:1px solid #1a6fb5;
+    border-radius:10px; padding:10px 18px; max-width:580px; min-width:320px;
+    text-align:center; pointer-events:none;
+  }
+  #infobox .il { color:#5db8ff; font-size:10px; text-transform:uppercase; letter-spacing:1px; }
+  #infobox .in { color:#fff; font-size:13px; font-weight:700; margin:2px 0 4px; }
+  #infobox .it { color:#a0c8e8; font-size:11px; line-height:1.55; }
+
+  #btns {
+    position:fixed; bottom:12px; left:50%; transform:translateX(-50%);
+    display:flex; gap:8px; pointer-events:all;
+  }
+  .btn {
+    background:rgba(15,40,80,.9); border:1px solid #1a5080;
+    border-radius:6px; color:#5db8ff; padding:7px 14px;
+    font-size:12px; cursor:pointer; transition:all .15s;
+  }
+  .btn:hover { background:rgba(25,65,120,.9); border-color:#5db8ff; color:#fff; }
+  .btn.pri { background:rgba(15,75,150,.9); border-color:#3a8fd4; }
+
+  #legend {
+    position:fixed; top:52px; left:14px;
+    background:rgba(4,12,28,.95); border:1px solid #1a3a5c;
+    border-radius:8px; padding:11px 14px; pointer-events:all;
+  }
+  #legend h3 { color:#5db8ff; font-size:10px; text-transform:uppercase;
+    letter-spacing:1px; margin-bottom:7px; }
+  #legend h3+h3 { margin-top:9px; }
+  .li { display:flex; align-items:center; gap:7px;
+    margin-bottom:5px; font-size:11px; color:#90b8d8; }
+  .lc { width:12px; height:12px; border-radius:3px; flex-shrink:0; }
+
+  #spd {
+    position:fixed; bottom:12px; right:14px;
+    background:rgba(4,12,28,.95); border:1px solid #1a3a5c;
+    border-radius:8px; padding:8px 12px; pointer-events:all;
+    display:flex; align-items:center; gap:8px;
+  }
+  #spd label { color:#5db8ff; font-size:10px; }
+  #spd input { width:70px; accent-color:#5db8ff; }
+  #spd span { color:#5db8ff; font-size:10px; }
+
+  #tt {
+    position:fixed; pointer-events:none; z-index:200;
+    background:rgba(4,12,30,.97); border:1px solid #1a6fb5;
+    border-radius:8px; padding:9px 13px; max-width:200px; display:none;
+  }
+  #tt h4 { color:#5db8ff; font-size:11px; margin-bottom:3px; }
+  #tt p  { color:#90b8d8; font-size:10px; line-height:1.5; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="topbar">
+    <h1>PMO File Clinic — 3D Simulation</h1>
+    <span class="sub">Document Preparation for Digitisation · Civil Service & Pensioner Registry · The Gambia · April 2026</span>
+  </div>
+
+  <div id="legend">
+    <h3>Zones</h3>
+    <div class="li"><div class="lc" style="background:#2a7fff55;border:1px solid #2a7fff"></div>A — Reception</div>
+    <div class="li"><div class="lc" style="background:#ffaa0055;border:1px solid #ffaa00"></div>B — Preparation</div>
+    <div class="li"><div class="lc" style="background:#00cc7755;border:1px solid #00cc77"></div>C — Scanning</div>
+    <div class="li"><div class="lc" style="background:#cc44ff55;border:1px solid #cc44ff"></div>D — QA / Return</div>
+    <h3>Flags</h3>
+    <div class="li"><div class="lc" style="background:#ffee00"></div>Yellow — Faded</div>
+    <div class="li"><div class="lc" style="background:#3399ff"></div>Blue — Oversized</div>
+    <div class="li"><div class="lc" style="background:#ff8800"></div>Orange — Flatbed only</div>
+    <div class="li"><div class="lc" style="background:#fff;border:1px solid #555"></div>White — Repair needed</div>
+    <div class="li"><div class="lc" style="background:#ff2222"></div>Red — Confidential</div>
+    <h3>Staff</h3>
+    <div class="li"><div class="lc" style="background:#ff9933;border-radius:50%"></div>Reception Officer</div>
+    <div class="li"><div class="lc" style="background:#3399ff;border-radius:50%"></div>Prep Clerks ×4</div>
+    <div class="li"><div class="lc" style="background:#33dd88;border-radius:50%"></div>Scanner Operators ×4</div>
+    <div class="li"><div class="lc" style="background:#dd44ff;border-radius:50%"></div>QA Officer</div>
+    <div class="li"><div class="lc" style="background:#ffdd00;border-radius:50%"></div>Supervisor</div>
+  </div>
+
+  <div id="steps-panel"><h3>Workflow Steps</h3></div>
+
+  <div id="infobox">
+    <div class="il">Current Step</div>
+    <div class="in" id="iname">—</div>
+    <div class="it" id="itext">—</div>
+  </div>
+
+  <div id="btns">
+    <button class="btn" id="bprev">◀ Prev</button>
+    <button class="btn pri" id="bplay">▶ Play</button>
+    <button class="btn" id="bnext">Next ▶</button>
+    <button class="btn" id="breset">↺ Reset</button>
+  </div>
+
+  <div id="spd">
+    <label>Speed</label>
+    <input type="range" id="spdinput" min="0.3" max="4" step="0.1" value="1">
+    <span id="spdval">1.0×</span>
+  </div>
+
+  <div id="tt"></div>
+</div>
+
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"
+  onerror="document.body.innerHTML='<div style=\'color:red;padding:20px;font-size:18px\'>ERROR: Failed to load Three.js from CDN. Check your internet connection.</div>'">
+</script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+window.onerror = function(msg, src, line, col, err) {
+  const div = document.createElement('div');
+  div.style.cssText = 'position:fixed;top:50px;left:50%;transform:translateX(-50%);background:#300;color:#f88;padding:16px 24px;border-radius:8px;z-index:9999;font-size:13px;max-width:600px;white-space:pre-wrap;font-family:monospace';
+  div.textContent = 'JS ERROR at line ' + line + ':\n' + msg;
+  document.body.appendChild(div);
+};
+
+const OrbitControls = THREE.OrbitControls;
+
+// ─── RENDERER ────────────────────────────────────────────────────────────
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x06101f);
+scene.fog = new THREE.FogExp2(0x06101f, 0.036);
+
+const camera = new THREE.PerspectiveCamera(52, innerWidth/innerHeight, 0.1, 80);
+camera.position.set(5, 9, 16);
+
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(5, 0.5, 3);
+controls.enableDamping = true; controls.dampingFactor = 0.07;
+controls.minDistance = 2; controls.maxDistance = 28;
+controls.maxPolarAngle = Math.PI * 0.47;
+
+// ─── LIGHTING ────────────────────────────────────────────────────────────
+scene.add(new THREE.AmbientLight(0x1c2d42, 3));
+const sun = new THREE.DirectionalLight(0xfff0e0, 2);
+sun.position.set(7,12,6); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-13; sun.shadow.camera.right=13;
+sun.shadow.camera.top=10; sun.shadow.camera.bottom=-10;
+sun.shadow.camera.far=30; scene.add(sun);
+[1.5,5,8.5].forEach(x=>{ const p=new THREE.PointLight(0xd0e8ff,1.8,8); p.position.set(x,2.7,3); scene.add(p); });
+const acLight=new THREE.PointLight(0x4488ff,.9,4); acLight.position.set(5,2.2,0.1); scene.add(acLight);
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────
+const M=(col,rough=0.7,emit=null,emitI=0,transp=false,opac=1)=>{
+  const o={color:col,roughness:rough,metalness:emit?0:0.05};
+  if(emit){o.emissive=new THREE.Color(emit);o.emissiveIntensity=emitI;}
+  if(transp){o.transparent=true;o.opacity=opac;}
+  return new THREE.MeshStandardMaterial(o);
+};
+const box=(w,h,d,mat,px,py,pz,rx=0,ry=0,rz=0,nm='',info='')=>{
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(px,py,pz); m.rotation.set(rx,ry,rz);
+  m.castShadow=true; m.receiveShadow=true;
+  if(nm){m.userData.name=nm;m.userData.info=info;}
+  scene.add(m); return m;
+};
+const G=(nm='',info='')=>{
+  const g=new THREE.Group();
+  if(nm){g.userData.name=nm;g.userData.info=info;}
+  scene.add(g); return g;
+};
+
+// ─── MATERIALS ───────────────────────────────────────────────────────────
+const MAT={
+  floor: M(0x1a2535,.6),  wall: M(0xcfc8be,.85),  ceil: M(0xf0ede8,.9),
+  door:  M(0x5c3a1e,.7),  desk: M(0x9a8060,.65),  deskTop:M(0xb0956e,.5),
+  chair: M(0x1e3a8a,.8),  scanner:M(0x252530,.3),  glass:M(0x00aaff,.2,0x003366,.6,true,.5),
+  metal: M(0x909099,.3),  shelf:M(0x607080,.5),    paper:M(0xfafaf0,.95),
+  screen:M(0x001122,.1,0x004488,.9),
+  flagY:M(0xffee00,.5,0x555500,.5), flagB:M(0x3399ff,.5,0x001144,.4),
+  flagO:M(0xff8800,.5,0x441100,.5), flagW:M(0xffffff,.8),
+  flagR:M(0xff1111,.5,0x440000,.7),
+  zA:M(0x2a7fff,.9,null,0,true,.07), zB:M(0xffaa00,.9,null,0,true,.07),
+  zC:M(0x00cc77,.9,null,0,true,.07), zD:M(0xaa44ff,.9,null,0,true,.07),
+};
+
+// ─── ROOM ────────────────────────────────────────────────────────────────
+// Floor 10m(X) × 6m(Z). Origin front-left corner. X=0 is left/door wall, Z=0 front wall.
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(10,6),MAT.floor);
+fl.rotation.x=-Math.PI/2; fl.position.set(5,0,3); fl.receiveShadow=true;
+fl.userData={name:'File Clinic Floor',info:'6m×10m. 18–22°C, 40–60% RH. No food/drink. CCTV monitored.'};
+scene.add(fl);
+const grid=new THREE.GridHelper(10,20,0x1a3a5c,0x0e1f33);
+grid.position.set(5,.002,3); scene.add(grid);
+// Ceiling
+const ce=new THREE.Mesh(new THREE.PlaneGeometry(10,6),MAT.ceil);
+ce.rotation.x=Math.PI/2; ce.position.set(5,3,3); scene.add(ce);
+
+// ── Walls ─────────────────────────────────────────────────────────────
+// Front wall (Z=0) — full, no openings
+box(10,3,.08,MAT.wall, 5,1.5,-.04);
+// Back wall (Z=6) — full
+box(10,3,.08,MAT.wall, 5,1.5,6.04);
+// Right wall (X=10) — full
+box(.08,3,6,MAT.wall, 10.04,1.5,3);
+
+// ── Left wall (X=0) — door at Z=3, width 0.9m, height 2.1m ──────────────
+// Door center Z=3.0, half-width=0.45 → gap from Z=2.55 to Z=3.45
+box(.08,3,2.55,MAT.wall, -.04,1.5,1.275);            // left wall front segment
+box(.08,3,2.55,MAT.wall, -.04,1.5,4.725);            // left wall back segment
+box(.08,.9,.9, MAT.wall, -.04,2.55,3.0);             // lintel above door (Y=2.1 to 3.0)
+// Door panel at X=0, Z=3 (opening faces into room at +X)
+box(.06,2.1,.88, MAT.door, .03,1.05,3.0, 0,0,0,
+  'Entry Door','Main entry. Files arrive from ministry dispatch. U-Flow begins here at Zone A.');
+
+// Window in back wall
+box(1.5,.8,.04, M(0x88ccff,.1,0x4499ff,.2,true,.3), 7.5,1.8,6.02);
+
+// Zone overlays on floor
+[{x:1.25,w:2.5,m:MAT.zA},{x:4.0,w:3.0,m:MAT.zB},{x:6.75,w:2.5,m:MAT.zC},{x:9.0,w:2.0,m:MAT.zD}].forEach(z=>{
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(z.w,6),z.m);
+  p.rotation.x=-Math.PI/2; p.position.set(z.x,.004,3); scene.add(p);
+});
+// Zone dividers
+[2.5,5.5,8.0].forEach(x=>box(.02,.004,6,M(0x3a5575,.4),x,.005,3));
+
+// Zone label sprites
+const zoneSprite=(lbl,x,hex)=>{
+  const cv=document.createElement('canvas'); cv.width=256; cv.height=128;
+  const c=cv.getContext('2d');
+  c.font='bold 70px Arial'; c.fillStyle='#'+hex.toString(16).padStart(6,'0')+'66';
+  c.textAlign='center'; c.fillText('ZONE '+lbl,128,90);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,opacity:.8}));
+  sp.scale.set(2.2,1.1,1); sp.position.set(x,.08,5.5); scene.add(sp);
+};
+zoneSprite('A',1.25,0x2a7fff); zoneSprite('B',4.0,0xffaa00);
+zoneSprite('C',6.75,0x00cc77); zoneSprite('D',9.0,0xaa44ff);
+
+// U-flow arrows
+const flowArrow=(x0,x1,z,col)=>{
+  const mat=M(col,.3,col,.6); const d=x1>x0?1:-1; const len=Math.abs(x1-x0);
+  const sh=new THREE.Mesh(new THREE.BoxGeometry(len-.22,.005,.04),mat);
+  sh.position.set((x0+x1)/2,.009,z); scene.add(sh);
+  const hd=new THREE.Mesh(new THREE.ConeGeometry(.08,.2,6),mat);
+  hd.position.set(x1-d*.11,.009,z); hd.rotation.z=d<0?Math.PI/2:-Math.PI/2; scene.add(hd);
+};
+flowArrow(.5,2.4,5.65,0x2a7fff); flowArrow(2.5,5.4,5.65,0xffaa00);
+flowArrow(5.5,7.9,5.65,0x00cc77); flowArrow(8.0,9.7,5.65,0xaa44ff);
+
+// ─── FURNITURE ───────────────────────────────────────────────────────────
+const makeDesk=(px,pz,nm,info)=>{
+  const g=G(nm,info);
+  const top=new THREE.Mesh(new THREE.BoxGeometry(1.2,.05,.7),MAT.deskTop);
+  top.castShadow=true; top.receiveShadow=true; g.add(top);
+  [[-0.55,-.3],[-.55,.3],[.55,-.3],[.55,.3]].forEach(([lx,lz])=>{
+    const l=new THREE.Mesh(new THREE.BoxGeometry(.05,.7,.05),MAT.desk); l.position.set(lx,-.375,lz); l.castShadow=true; g.add(l);
+  });
+  const bk=new THREE.Mesh(new THREE.BoxGeometry(1.1,.5,.02),MAT.desk); bk.position.set(0,-.25,-.34); g.add(bk);
+  g.position.set(px,.75,pz); return g;
+};
+const makeChair=(px,pz,ry=0)=>{
+  const g=new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(.42,.05,.42),MAT.chair));
+  const b=new THREE.Mesh(new THREE.BoxGeometry(.42,.42,.05),MAT.chair); b.position.set(0,.22,-.19); g.add(b);
+  [[-0.18,-.18],[-.18,.18],[.18,-.18],[.18,.18]].forEach(([lx,lz])=>{
+    const l=new THREE.Mesh(new THREE.BoxGeometry(.03,.38,.03),MAT.metal); l.position.set(lx,-.215,lz); g.add(l);
+  });
+  g.position.set(px,.4,pz); g.rotation.y=ry; scene.add(g); return g;
+};
+const makeScanner=(px,pz,nm)=>{
+  const g=G(nm,'HP ScanJet Pro. 50ppm ADF. Flatbed for orange/blue-flagged pages.');
+  const base=new THREE.Mesh(new THREE.BoxGeometry(.55,.12,.38),MAT.scanner); base.castShadow=true; g.add(base);
+  const lid=new THREE.Mesh(new THREE.BoxGeometry(.55,.025,.38),MAT.scanner); lid.position.y=.073; g.add(lid);
+  const gl=new THREE.Mesh(new THREE.BoxGeometry(.5,.006,.33),MAT.glass); gl.position.y=.076; g.add(gl);
+  const pl=new THREE.PointLight(0x00aaff,.4,1.2); pl.position.set(0,.18,0); g.add(pl);
+  g.position.set(px,.75,pz); return g;
+};
+
+// Zone A
+makeDesk(1.0,2.0,'Log Desk','9 mandatory fields: Ref#, Name, Ministry, Pages, Condition G/F/P, Date, Time, Batch# FC-YYYYMMDD-NNN, Signature.');
+makeChair(1.0,2.85,Math.PI);
+box(.24,.022,.17,M(0x227722,.85), 1.0,.785,2.0, 0,0,0,'Log Book','9 mandatory fields per file entry.');
+makeDesk(1.0,4.5,'Receive Station','Files arrive from dispatch. Verify name, ref#, visible condition. Photograph if Poor.');
+makeChair(1.0,5.35,Math.PI);
+box(.38,.04,.28,MAT.shelf, .2,1.2,1.0, 0,0,0,'Isolation Shelf','Mould/biohazard files. 8-step containment protocol. Level 3 escalation.');
+box(.35,.03,.25,M(0xff4444,.8,0x440000,.5), .2,1.24,1.0, 0,0,0,'Isolated File','Biohazard file awaiting clearance.');
+box(.28,.45,.14,MAT.shelf, .15,.73,3.5, 0,0,0,'PPE Station','G=none, F=gloves, P=gloves+mask. Nitrile gloves, N95 masks, aprons.');
+
+// Zone B
+const PREP=[[3.0,1.0,'Prep Station 1','Disassembly. Remove all metal fasteners (plier method for staples).'],
+            [4.5,1.0,'Prep Station 2','Sort 7 groups. Oldest-on-top. Folio number recto pages (2B pencil, top-right).'],
+            [3.0,4.5,'Prep Station 3','Condition treatment. Tent-dry, repair tears, brush rust, press crumpled pages.'],
+            [4.5,4.5,'Prep Station 4','Final assembly. Insert 9 separator sheets. 10-point checklist. Barcode label.']];
+PREP.forEach(([x,z,n,i])=>{ makeDesk(x,z,n,i); makeChair(x,z+.85,Math.PI); });
+box(.5,.06,.35,MAT.metal, 3.75,.93,2.75, 0,0,0,'Supply Tray','Separators, 2B pencils, archival tape, gloves, flag stickers, carrier sheets, barcodes.');
+[0,1,2,3,4,5,6,7,8].forEach(i=>{
+  const col=[0xff4444,0xff8844,0xffdd44,0x44cc44,0x4488ff,0x8844ff,0xff44aa,0x44cccc,0xcc8844][i];
+  const s=new THREE.Mesh(new THREE.BoxGeometry(.21,.003,.29),M(col,.9,col,.12));
+  s.position.set(3.75,.97+i*.0035,2.75); s.castShadow=true;
+  s.userData={name:`Separator ${i+1}`,info:`Category Group ${i+1} divider.`}; scene.add(s);
+});
+box(.38,.04,.26,MAT.shelf, .5,1.5,2.8, 0,0,0,'Escalation Tray','L1:self, L2:buddy/15min, L3:supervisor/30min, L4:management/1hr.');
+
+// Zone C
+[1.0,2.5,4.0,5.5].forEach((z,i)=>{
+  makeScanner(6.5,z,`HP Scanner ${i+1}`);
+  makeDesk(7.4,z,`Scanner Workstation ${i+1}`,'Records: scan count, ref#, ADF vs flatbed routing, quality check.');
+  makeChair(7.4,z+.85,Math.PI);
+  box(.38,.28,.02,MAT.screen, 7.4,1.03,z-.35);
+  box(.02,.2,.02,MAT.metal,  7.4,.88,z-.35);
+});
+box(.78,.06,.52,M(0x334455,.4), 7.8,.78,3.25, 0,0,0,'Flatbed (Oversized)','A3-capable flatbed for blue-flagged/orange-flagged pages.');
+
+// Zone D
+makeDesk(9.0,2.0,'QA Desk','Checks: page count, category order, scan method, no blanks. <5% rejection KPI.');
+makeChair(9.0,2.85,Math.PI);
+box(.38,.28,.02,MAT.screen, 9.0,1.05,1.65);
+box(.02,.2,.02,MAT.metal, 9.0,.9,1.65);
+makeDesk(9.0,4.5,'Return Station','Approved files returned to ministry. Final movement register. KPIs verified.');
+makeChair(9.0,5.35,Math.PI);
+box(1.8,.04,.28,MAT.shelf, 9.1,1.8,3.5, 0,0,0,'Return Shelf','Completed files sorted by ministry awaiting collection.');
+
+// AC unit
+box(.78,.32,.18,M(0xdde0ee,.4), 5,2.5,.08, 0,0,0,'AC Unit','18–22°C, 40–60% RH. Failure: suspend scanning if >24°C.');
+for(let i=-2;i<=2;i++) box(.1,.018,.13,M(0xaabbd0,.4),5+i*.14,2.5,.01);
+
+// ─── FILE OBJECT ─────────────────────────────────────────────────────────
+const FLAG_MATS={YELLOW:MAT.flagY,BLUE:MAT.flagB,ORANGE:MAT.flagO,WHITE:MAT.flagW,RED:MAT.flagR};
+const makeFileObj=(cond='F',flags=[])=>{
+  const condCol={G:0x90ee90,F:0xf5e8c8,P:0xff9966};
+  const condEmit={G:0x004400,F:0x221100,P:0x440000};
+  const g=new THREE.Group();
+  g.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(.22,.038,.30),M(condCol[cond]||0xf5e8c8,.9,condEmit[cond],.15)),{castShadow:true}));
+  const cov=new THREE.Mesh(new THREE.BoxGeometry(.22,.042,.30),MAT.paper);
+  cov.position.y=.022; g.add(cov);
+  flags.forEach((f,i)=>{
+    const fm=new THREE.Mesh(new THREE.BoxGeometry(.014,.038,.002),FLAG_MATS[f]||MAT.flagY);
+    fm.position.set(-.07+i*.025,.058,.15); g.add(fm);
+  });
+  scene.add(g); return g;
+};
+
+const activeFile=makeFileObj('P',['ORANGE','WHITE']);
+activeFile.userData={name:'CS-2026-0045',info:'Active file. Condition: Poor. 47 pages. Orange flag pg.12, White flag pg.28.'};
+activeFile.position.set(-.3,.82,3.0); // starts outside door (left wall)
+
+// Static completed files on return shelf
+[8.3,8.65,9.0,9.35].forEach(x=>{ const f=makeFileObj('G',[]); f.position.set(x,1.86,3.5); });
+[makeFileObj('G',['YELLOW']),makeFileObj('G',[])].forEach((f,i)=>{ f.position.set(6.1,.82,1.0+i*1.5); });
+
+// ─── CHARACTER FACTORY ───────────────────────────────────────────────────
+function makeChar(skinCol, shirtCol, name, role) {
+  const g=new THREE.Group();
+  g.userData.name=name; g.userData.role=role; g.userData.info=`${role}`;
+  const sk=M(skinCol,.85), sh=M(shirtCol,.8), pn=M(0x1a1a3a,.8), ss=M(0x111111,.6), hr=M(0x1a0a00,.9);
+  // Torso
+  const torso=new THREE.Mesh(new THREE.BoxGeometry(.28,.36,.18),sh); torso.position.y=.9; torso.castShadow=true; g.add(torso);
+  // Head
+  const head=new THREE.Mesh(new THREE.BoxGeometry(.22,.22,.22),sk); head.position.y=1.17; head.castShadow=true; g.add(head);
+  [-.055,.055].forEach(ex=>{ const e=new THREE.Mesh(new THREE.SphereGeometry(.028,6,6),M(0x111111,.5,0x001133,.3)); e.position.set(ex,1.185,.11); g.add(e); });
+  const hm=new THREE.Mesh(new THREE.BoxGeometry(.22,.06,.22),hr); hm.position.y=1.265; g.add(hm);
+  // Pelvis
+  const pel=new THREE.Mesh(new THREE.BoxGeometry(.28,.15,.18),pn); pel.position.y=.645; pel.castShadow=true; g.add(pel);
+  // Arms
+  const makeArm=side=>{
+    const ag=new THREE.Group(); ag.position.set(side*.22,.975,0);
+    [sh,sk].forEach((mat,i)=>{ const a=new THREE.Mesh(new THREE.BoxGeometry(.09-i*.01,i===0?.24:.22,i===0?.09:.08),mat); a.position.y=i===0?-.12:-.34; a.castShadow=true; ag.add(a); });
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),sk); hand.position.y=-.47; ag.add(hand);
+    g.add(ag); return ag;
+  };
+  // Legs
+  const makeLeg=side=>{
+    const lg=new THREE.Group(); lg.position.set(side*.09,.57,0);
+    const u=new THREE.Mesh(new THREE.BoxGeometry(.11,.3,.13),pn); u.position.y=-.15; u.castShadow=true; lg.add(u);
+    const l=new THREE.Mesh(new THREE.BoxGeometry(.1,.28,.11),sk); l.position.y=-.42; l.castShadow=true; lg.add(l);
+    const f=new THREE.Mesh(new THREE.BoxGeometry(.1,.07,.18),ss); f.position.set(0,-.59,.03); lg.add(f);
+    g.add(lg); return lg;
+  };
+  g._aL=makeArm(-1); g._aR=makeArm(1); g._lL=makeLeg(-1); g._lR=makeLeg(1);
+  g._wp=Math.random()*Math.PI*2; // walk phase offset
+  g._walking=false;
+  // File carry slot (in right hand area)
+  g._slot=new THREE.Object3D(); g._slot.position.set(.28,.72,.15); g.add(g._slot);
+  g._held=null;
+  scene.add(g); return g;
+}
+
+const C={
+  recep: makeChar(0xc68642,0xff9933,'Fatou Ceesay','Reception Officer'),
+  p1:    makeChar(0x8d5524,0x3399ff,'Abdou Jallow','Prep Clerk 1'),
+  p2:    makeChar(0xc68642,0x3399ff,'Mariama Touray','Prep Clerk 2'),
+  p3:    makeChar(0xffdbac,0x5577ff,'Omar Drammeh','Prep Clerk 3'),
+  p4:    makeChar(0xa0522d,0x5577ff,'Isatou Sanneh','Prep Clerk 4'),
+  s1:    makeChar(0xc68642,0x33dd88,'Binta Njie','Scanner Op. 1'),
+  s2:    makeChar(0x8d5524,0x33dd88,'Ebrima Faye','Scanner Op. 2'),
+  s3:    makeChar(0xffdbac,0x22bb66,'Adama Barry','Scanner Op. 3'),
+  s4:    makeChar(0xb87333,0x22bb66,'Kadiatou Balde','Scanner Op. 4'),
+  qa:    makeChar(0xc68642,0xdd44ff,'Lamin Dibba','QA Officer'),
+  sup:   makeChar(0x8d5524,0xffdd00,'Sainey Bojang','Supervisor'),
+};
+
+// ─── HOME POSITIONS ───────────────────────────────────────────────────────
+// All placed in clear aisles/corridors, NOT at desk centres
+const HOME={
+  recep: {x:1.0,  z:3.2,  ry:0},
+  p1:    {x:3.0,  z:1.85, ry:Math.PI},   // at desk chair, facing desk
+  p2:    {x:4.5,  z:1.85, ry:Math.PI},
+  p3:    {x:3.0,  z:5.35, ry:0},          // at desk chair (behind desk), facing desk
+  p4:    {x:4.5,  z:5.35, ry:0},
+  s1:    {x:7.5,  z:1.0,  ry:Math.PI},
+  s2:    {x:7.5,  z:2.5,  ry:Math.PI},
+  s3:    {x:7.5,  z:4.0,  ry:Math.PI},
+  s4:    {x:7.5,  z:5.5,  ry:Math.PI},
+  qa:    {x:9.0,  z:2.85, ry:Math.PI},
+  sup:   {x:5.0,  z:3.2,  ry:0},
+};
+const snapHome=()=>Object.keys(C).forEach(k=>{
+  const h=HOME[k],c=C[k];
+  c.position.set(h.x,0,h.z); c.rotation.y=h.ry; c._walking=false;
+  if(c._held){ scene.add(activeFile); activeFile.position.copy(c.position).y=.82; c._held=null; }
+});
+snapHome();
+
+// ─── CORRIDOR WAYPOINTS ───────────────────────────────────────────────────
+// Safe corridor running E-W at Z=3.0.
+// Characters always use this corridor to travel between zones.
+// Approach paths to desks use side aisles.
+//
+// Zone B desk layout:
+//   Top row desks at Z=1.0 (chairs at Z=1.85):  clear path from Z=1.85 → Z=3.0 (no obstacles)
+//   Bottom row desks at Z=4.5 (chairs at Z=5.35): obstacle is desk body Z=4.15-4.85.
+//   Exit route for P3/P4: go around desk right side via X+0.8 → corridor Z=3.0
+//
+// Zone C: scanners at X=6.5 and workstations at X=7.4.
+//   Safe side corridor at X=6.0 or X=8.2 for N-S travel.
+
+const WP = {
+  // Zone A aisle (between the two desks)
+  aisle_A:   (x=1.0)=>({x,z:3.2}),
+  door_out:  {x:.2, z:3.0},
+  // Zone A/B boundary
+  AB:        {x:2.3, z:3.0},
+  // Zone B side corridors (safe vertical travel)
+  BLn:       {x:2.3, z:1.85},   // left side, north
+  BLs:       {x:2.3, z:5.0},    // left side, south
+  BRn:       {x:5.2, z:1.85},   // right side, north
+  BRs:       {x:5.2, z:5.0},    // right side, south
+  Bmid:      {x:3.75,z:3.0},    // middle corridor B
+  // Zone B/C boundary
+  BC:        {x:5.8, z:3.0},
+  // Zone C approach corridor (west of scanners)
+  Cw:        (z=3.0)=>({x:6.0,z}),  // west side of Zone C, any Z
+  // Zone D aisle
+  Dmid:      {x:8.8, z:3.0},
+  CD:        {x:8.1, z:3.0},
+};
+
+// ─── CHARACTER ANIMATOR ───────────────────────────────────────────────────
+// Simple queue system. Each queued item: {x,z,ry,onArrive,holdFile}
+let speedMult=1.0;
+const WALK_SPEED=3.5; // metres/second base
+
+class Anim {
+  constructor(char){ this.c=char; this.q=[]; this.cur=null; }
+  go(x,z,ry=0,cb=null,hold=false){ this.q.push({x,z,ry,cb,hold}); return this; }
+  fn(f){ this.q.push({fn:f}); return this; }
+  start(){ if(!this.cur && this.q.length) this._next(); return this; }
+
+  _next(){
+    if(!this.q.length){ this.cur=null; return; }
+    const item=this.q.shift();
+    if(item.fn){ item.fn(); this._next(); return; }
+    this.cur=item;
+    this.c._walking=true;
+    if(item.hold) this._attach();
+  }
+  _attach(){
+    this.c._slot.add(activeFile);
+    activeFile.position.set(0,0,0); activeFile.rotation.set(0,0,0);
+    this.c._held=activeFile;
+  }
+  _detach(){
+    if(!this.c._held) return;
+    const wp=new THREE.Vector3(); this.c._slot.getWorldPosition(wp);
+    scene.add(activeFile); activeFile.position.copy(wp); activeFile.position.y=.82;
+    this.c._held=null;
+  }
+  stop(){ this.q=[]; this.cur=null; this.c._walking=false; this._detach(); }
+
+  update(dt){
+    if(!this.cur) return;
+    const {x:tx,z:tz,ry,cb,hold}=this.cur;
+    const c=this.c;
+    const dx=tx-c.position.x, dz=tz-c.position.z;
+    const dist=Math.sqrt(dx*dx+dz*dz);
+    const step=WALK_SPEED*dt*speedMult;
+    // Instant face toward target (no lag)
+    if(dist>0.05) c.rotation.y=Math.atan2(dx,dz);
+    if(dist<=step+0.015){
+      c.position.x=tx; c.position.z=tz; c.rotation.y=ry;
+      c._walking=false;
+      if(hold===false) this._detach();
+      if(cb) cb();
+      this._next();
+    } else {
+      c.position.x+=dx/dist*step;
+      c.position.z+=dz/dist*step;
+    }
+  }
+}
+
+const A={};
+Object.keys(C).forEach(k=>A[k]=new Anim(C[k]));
+const stopAll=()=>{ Object.values(A).forEach(a=>a.stop()); };
+const resetAll=()=>{ stopAll(); snapHome(); };
+
+// ─── WALK ANIMATION ──────────────────────────────────────────────────────
+function tickCharacters(dt,t){
+  Object.values(C).forEach(c=>{
+    if(c._walking){
+      const p=t*4.5*speedMult+c._wp;
+      c._lL.rotation.x=Math.sin(p)*.5;
+      c._lR.rotation.x=Math.sin(p+Math.PI)*.5;
+      c._aL.rotation.x=Math.sin(p+Math.PI)*.4;
+      c._aR.rotation.x=Math.sin(p)*.4;
+      c.position.y=Math.max(0,Math.sin(p*2)*.022); // small ground bounce
+    } else {
+      // Idle: gentle arm sway only — no drift
+      const ip=t*.8+c._wp;
+      c._lL.rotation.x*=.85; c._lR.rotation.x*=.85;
+      c._aL.rotation.x=Math.sin(ip)*.05;
+      c._aR.rotation.x=Math.sin(ip+.6)*.05;
+      c.position.y=0;
+    }
+  });
+  Object.values(A).forEach(a=>a.update(dt));
+}
+
+// ─── WORKFLOW STEPS ───────────────────────────────────────────────────────
+// Route helper: builds corridor-routed path from current char position to dest.
+// Always goes via Z=3 corridor when crossing X zones.
+// Mutates the animator queue (call before .start()).
+function viaCorr(anim, destX, destZ, destRY, hold=false, cb=null){
+  const c=anim.c;
+  const cx=c.position.x, cz=c.position.z;
+  const CORR=3.0;
+  // Step 1: exit to nearest safe corridor Z if not already near it
+  if(Math.abs(cz-CORR)>0.6) anim.go(cx, CORR, 0, null, hold);
+  // Step 2: travel along corridor to dest X
+  if(Math.abs(destX-cx)>0.8) anim.go(destX, CORR, 0, null, hold);
+  // Step 3: approach destination
+  anim.go(destX, destZ, destRY, cb, hold);
+}
+// Variant: from bottom-row desk (Z≈5.35) exit via side before corridor
+function exitBottomDesk(anim,charX,hold=false){
+  const side=charX<4?charX-0.9:charX+0.9; // go left if on left, right if on right
+  anim.go(side, 5.0, 0, null, hold);
+  anim.go(side, 3.0, 0, null, hold);
+}
+
+const STEPS=[
+  {
+    id:0, name:'Overview — Environment',
+    info:'PMO File Clinic. 6m×10m, 4 zones, U-Flow A→B→C→D. 11 staff: Reception Officer, 4 Prep Clerks, 4 Scanner Operators, QA Officer, Supervisor. Door on left wall (X=0, Z=3). Files flow one direction — never backwards.',
+    cam:{pos:[5,10,15],tgt:[5,0.5,3]},
+    run(){ resetAll(); activeFile.position.set(-.3,.82,3.0); }
+  },
+  {
+    id:1, name:'Step 1 — File Arrives at Door',
+    info:'Reception Officer Fatou walks to the entry door (left wall, Zone A). File CS-2026-0045 arrives from the Ministry dispatch. Fatou verifies name against dispatch list. Condition assessed: Poor (P) — cover photographed.',
+    cam:{pos:[-1.5,4,6],tgt:[.5,.5,3]},
+    run(){
+      resetAll();
+      activeFile.position.set(-.3,.82,3.0);
+      // Recep goes to door, picks up file, takes to receive station
+      A.recep
+        .go(1.0,3.2,Math.PI/2)          // face left
+        .go(.25,3.0,-Math.PI/2,null,false) // at door, pick up
+        .go(.25,3.0,-Math.PI/2,()=>{},true) // grab
+        .go(1.0,3.2,0,null,true)
+        .go(1.0,4.5,0,null,true)         // receive station
+        .start();
+    }
+  },
+  {
+    id:2, name:'Step 2 — Log Book Entry',
+    info:'Fatou carries the file to the Log Desk and records 9 mandatory fields: Ref# CS-2026-0045, Name: Lamin Camara, Ministry of Finance, 47 pages, Condition P, Date 21-Apr-2026, Time 08:34, Batch FC-20260421-001, Signature.',
+    cam:{pos:[2,4,6.5],tgt:[1.0,.75,2.5]},
+    run(){
+      resetAll();
+      activeFile.position.set(1.0,.82,4.5);
+      A.recep.go(1.0,4.5,0,null,true).go(1.0,3.2,0,null,true).go(1.0,2.0,0,null,true).start();
+      A.sup.go(5.0,3.2,0).go(3.5,3.2,-Math.PI/4).start();
+    }
+  },
+  {
+    id:3, name:'Step 3 — Chain of Custody (A→B)',
+    info:'Fatou and Prep Clerk Abdou meet at the Zone A/B boundary. Both sign the Movement Register: From Zone A, To Zone B, Time Out 08:40. Verbal handoff: "CS-2026-0045, 47 pages. Watch for ORANGE and WHITE flags."',
+    cam:{pos:[3.5,4,7.5],tgt:[2.5,.5,3]},
+    run(){
+      resetAll();
+      activeFile.position.set(1.0,.82,2.0);
+      // Recep carries file to corridor, meets prep1 at boundary
+      A.recep.go(1.0,3.0,Math.PI/2,null,true).go(2.2,3.0,Math.PI/2,null,true).start();
+      // Prep1: exit desk → corridor → meet at boundary
+      A.p1.go(3.0,3.0,-Math.PI/2).go(2.4,3.0,-Math.PI/2).start();
+    }
+  },
+  {
+    id:4, name:'Step 4 — PPE & Condition Check',
+    info:'Abdou goes to PPE Station: picks up nitrile gloves + N95 mask (file is Poor). Carries file to Prep Station 3. Performs 4 condition questions: Torn? Damp? Stuck pages? Bend test — page 12 cracks → flatbed-only.',
+    cam:{pos:[2.8,4,7],tgt:[2.5,.5,3]},
+    run(){
+      resetAll();
+      activeFile.position.set(2.2,.82,3.0);
+      // Abdou receives file, goes to PPE station, then prep station 3
+      A.p1
+        .go(2.4,3.0,Math.PI,null,true)
+        .go(1.0,3.0,Math.PI,null,true)
+        .go(.15,3.5,-Math.PI/2,null,false) // PPE station (no file yet)
+        .go(.15,3.5,-Math.PI/2,()=>{},false) // grab PPE
+        // now back with file
+        .go(1.0,3.0,Math.PI/2,null,true)
+        .go(2.3,3.0,Math.PI/2,null,true)
+        .go(2.3,4.5,0,null,true)
+        .go(3.0,4.5,0,null,true)
+        .start();
+      A.p2.go(4.5,1.85,Math.PI).start();
+      A.sup.go(5.0,3.0,0).go(3.8,3.5,-Math.PI/4).start();
+    }
+  },
+  {
+    id:5, name:'Step 5 — Flag Issues',
+    info:'Abdou places flags at Prep Station 3: ORANGE on page 12 (bend-test cracked → flatbed only), WHITE on page 28 (tear needs archival repair tape). Both recorded in the flag register with page numbers.',
+    cam:{pos:[3.5,3.5,7.5],tgt:[3.0,.8,4.5]},
+    run(){
+      resetAll();
+      activeFile.position.set(3.0,.82,4.5);
+      A.p1.go(3.0,3.0,Math.PI).go(3.0,4.5,0).start(); // stand at prep3
+      A.p4.go(4.5,3.0,0).go(4.5,4.0,0).start();
+      A.sup.go(4.5,3.0,0).go(3.5,3.8,-Math.PI/6).start();
+    }
+  },
+  {
+    id:6, name:'Step 6 — Disassemble File',
+    info:'Abdou carries file to Prep Station 1. Removes all metal fasteners: staples (4-step plier method: lever, not pull), treasury tags, paper clips. All metal in waste bin — ADF jam risk. File now loose pages.',
+    cam:{pos:[3.5,3.5,5.5],tgt:[3.0,.8,1.5]},
+    run(){
+      resetAll();
+      activeFile.position.set(3.0,.82,4.5);
+      // Abdou exits bottom desk area via left side corridor
+      A.p1.go(2.2,4.5,0,null,true).go(2.2,3.0,0,null,true).go(3.0,3.0,0,null,true).go(3.0,1.85,Math.PI,null,true).start();
+      A.p2.go(4.5,1.85,Math.PI).start();
+      A.p3.go(2.2,5.0,0).go(2.2,3.0,0).go(3.0,3.0,0).go(3.0,4.5,0).start();
+    }
+  },
+  {
+    id:7, name:'Step 7 — Sort into 7 Category Groups',
+    info:'Mariama (Prep 2) receives the disassembled pages. Sorts into 7 groups: Identity, Application/Appointment, Probation, Service History, Financial, Pension, Separation. Oldest document on top. Folio-numbers every recto page: 2B pencil, top-right corner.',
+    cam:{pos:[5,4,5.5],tgt:[4.5,.8,1.5]},
+    run(){
+      resetAll();
+      activeFile.position.set(3.0,.82,1.85);
+      // Abdou hands to Mariama at Prep Station 2
+      A.p1.go(3.0,1.85,Math.PI).go(4.0,1.85,Math.PI/2,null,true).start();
+      A.p2.go(3.8,1.85,-Math.PI/2).fn(()=>{}).go(4.5,1.85,Math.PI).start();
+      A.p3.go(2.2,5.0,0).go(2.2,3.0,0).go(3.0,3.0,0).go(3.0,4.5,0).start();
+      A.p4.go(5.2,5.0,0).go(5.2,3.0,0).go(4.5,3.0,0).go(4.5,4.5,0).start();
+      A.sup.go(5.0,3.2,0).go(4.5,2.8,-Math.PI/4).start();
+    }
+  },
+  {
+    id:8, name:'Step 8 — Repair & Treat Documents',
+    info:'Omar (Prep 3) at Prep Station 3 treats flagged pages: archival tape on torn page 28 (re-flags ORANGE post-repair), tent-dries damp page 35 on blotting paper for 1–4 hrs checking every 30 min, then presses flat.',
+    cam:{pos:[3.5,3.5,7.5],tgt:[3.0,.8,4.5]},
+    run(){
+      resetAll();
+      activeFile.position.set(4.5,.82,1.85);
+      // Mariama carries file to Prep 3 via corridor
+      A.p2.go(4.5,1.85,Math.PI).go(4.5,3.0,Math.PI/2,null,true).go(3.0,3.0,Math.PI/2,null,true).go(3.0,4.5,Math.PI,null,true).start();
+      A.p3.go(2.2,5.0,0).go(2.2,3.5,0).go(3.0,3.5,0).start(); // prep3 moves aside to make room
+      A.p1.go(3.0,1.85,Math.PI).start();
+    }
+  },
+  {
+    id:9, name:'Step 9 — Insert Separator Sheets',
+    info:'Isatou (Prep 4) at Prep Station 4 inserts 9 colour-coded separator sheets between each category group. Places barcode label top-left corner of file cover, parallel to spine. File now fully assembled in correct order.',
+    cam:{pos:[5.5,3.5,7.5],tgt:[4.5,.8,4.5]},
+    run(){
+      resetAll();
+      activeFile.position.set(3.0,.82,4.5);
+      A.p3.go(2.2,5.0,0).go(2.2,4.5,0).go(3.8,4.5,-Math.PI/2,null,true).start();
+      A.p4.go(5.2,5.0,0).go(5.2,4.5,0).go(4.2,4.5,-Math.PI/2).start();
+      // Omar hands file to Isatou at prep 4
+      setTimeout(()=>{ A.p4.go(4.5,4.5,Math.PI,null,true).start(); },600);
+      A.sup.go(5.0,3.2,0).go(4.0,3.8,-Math.PI/4).start();
+    }
+  },
+  {
+    id:10, name:'Step 10 — Final 10-Point Check',
+    info:'Isatou runs the 10-point pre-handoff checklist: ✓ No metal fasteners ✓ Groups populated ✓ Chronological order ✓ Separators correct ✓ Flags placed ✓ All recto pages folio-numbered ✓ No loose pages ✓ Barcode top-left ✓ Movement register signed ✓ Page count = folio count (47). ALL PASS.',
+    cam:{pos:[5.5,3.5,7.5],tgt:[4.5,.8,4.5]},
+    run(){
+      resetAll();
+      activeFile.position.set(4.5,.82,4.5);
+      A.p4.go(4.5,5.0,0).go(4.5,4.5,0).start();
+      A.sup.go(5.0,3.2,0).go(4.2,4.2,-Math.PI/4).start();
+    }
+  },
+  {
+    id:11, name:'Step 11 — Verbal Handoff (Zone B→C)',
+    info:'Isatou carries file to the Zone B/C boundary. Scanner Operator Binta walks from Zone C to meet. Script: "CS-2026-0045, Lamin Camara. 47 pages in 6 groups. Watch for ORANGE flags on pages 12 and 28 — flatbed only." Both sign movement register.',
+    cam:{pos:[6.5,4,7],tgt:[5.5,.5,3]},
+    run(){
+      resetAll();
+      activeFile.position.set(4.5,.82,4.5);
+      A.p4.go(5.2,5.0,0,null,true).go(5.2,3.0,0,null,true).go(5.5,3.0,Math.PI/2,null,true).start();
+      A.s1.go(6.0,3.0,-Math.PI/2).start();
+    }
+  },
+  {
+    id:12, name:'Step 12 — ADF Scanning (Zone C)',
+    info:'Binta carries file to HP Scanner 1. Loads pages in ADF for standard pages (50ppm). At orange-flagged pages 12 and 28: pauses ADF, switches to flatbed — places each face-down, scans individually. Logs method in workstation.',
+    cam:{pos:[7.5,4,5.5],tgt:[6.8,.8,1.5]},
+    run(){
+      resetAll();
+      activeFile.position.set(5.5,.82,3.0);
+      A.s1.go(5.5,3.0,Math.PI/2,null,true).go(6.0,3.0,Math.PI/2,null,true).go(6.0,1.5,Math.PI,null,true).go(6.5,1.0,Math.PI,null,true).start();
+      A.s2.go(7.5,2.5,Math.PI).start();
+      A.s3.go(7.5,4.0,Math.PI).start();
+      A.s4.go(7.5,5.5,Math.PI).start();
+    }
+  },
+  {
+    id:13, name:'Step 13 — QA Review (Zone D)',
+    info:'Scanning complete. Ebrima (Scan 2) carries file to QA Desk. QA Officer Lamin Dibba checks: 47 digital pages = 47 folio count ✓, correct category order ✓, pages 12+28 scanned flatbed ✓, no blank/skewed pages ✓. ALL PASS.',
+    cam:{pos:[9.5,4,6.5],tgt:[9.0,.8,2.5]},
+    run(){
+      resetAll();
+      activeFile.position.set(6.5,.82,1.0);
+      // s1 hands to s2 at scan area
+      A.s1.go(6.5,1.0,Math.PI).go(6.0,1.5,0,null,true).go(6.0,2.5,0,null,true).start();
+      A.s2.go(6.0,2.5,-Math.PI,null,false).fn(()=>{}).go(6.0,2.5,0,null,true)
+         .go(6.0,3.0,0,null,true).go(8.1,3.0,0,null,true).go(9.0,2.0,0,null,true).start();
+      A.qa.go(9.0,2.85,Math.PI).start();
+    }
+  },
+  {
+    id:14, name:'Step 14 — Approved & Returned',
+    info:'QA Officer Lamin signs off. File placed on Return Shelf, sorted by ministry. Final movement register entry. Batch FC-20260421-001 KPIs: 0 missing pages ✓, 100% folio accuracy ✓, <3% re-scan ✓, <5% QA rejection ✓.',
+    cam:{pos:[9.8,4,7],tgt:[9.2,.8,4.0]},
+    run(){
+      resetAll();
+      activeFile.position.set(9.0,.82,2.0);
+      A.qa.go(9.0,2.85,Math.PI).go(9.0,2.0,0,null,true).go(9.1,3.5,0,null,true).start();
+      A.sup.go(5.0,3.2,0).go(8.1,3.0,0).go(8.5,3.5,-Math.PI/4).start();
+      A.recep.go(1.0,3.2,0).go(1.0,3.0,Math.PI/2).start();
+    }
+  },
+  {
+    id:15, name:'Step 15 — Mould Escalation Protocol',
+    info:'Different file: mould detected. Prep Clerk stops work → dons gloves+mask → seals file in bag → labels BIOHAZARD → places on Isolation Shelf → washes hands → reports to Supervisor. Supervisor escalates Level 3. File quarantined, work logged.',
+    cam:{pos:[2.5,4.5,7],tgt:[1.0,.8,2.0]},
+    run(){
+      resetAll();
+      activeFile.position.set(3.0,.82,1.85);
+      A.p1.go(3.0,1.85,Math.PI)
+         .go(3.0,3.0,0)
+         .go(1.0,3.0,0)
+         .go(.15,3.5,-Math.PI/2) // PPE station
+         .go(1.0,3.0,0)
+         .go(.2,2.0,-Math.PI/4)  // isolation shelf
+         .start();
+      A.sup.go(5.0,3.2,0).go(3.0,3.0,0).go(1.0,3.2,0).go(.6,2.0,-Math.PI/4).start();
+    }
+  },
+];
+
+// ─── STEP UI ─────────────────────────────────────────────────────────────
+const panel=document.getElementById('steps-panel');
+STEPS.forEach(s=>{
+  const d=document.createElement('div'); d.className='si'; d.dataset.s=s.id;
+  d.innerHTML=`<div class="sn">${s.id}</div>${s.name}`;
+  d.onclick=()=>{ stopPlay(); goStep(s.id); };
+  panel.appendChild(d);
+});
+
+// ─── CAMERA TRANSITION ────────────────────────────────────────────────────
+let camF=new THREE.Vector3(),camTF=new THREE.Vector3(),camT2=new THREE.Vector3(),camT3=new THREE.Vector3(),camProg=1;
+const CAM_DUR=1.3;
+const moveCam=(pos,tgt)=>{
+  camF.copy(camera.position); camTF.copy(controls.target);
+  camT2.set(...pos); camT3.set(...tgt); camProg=0;
+};
+const tickCam=(dt)=>{
+  if(camProg>=1) return;
+  camProg=Math.min(camProg+dt/CAM_DUR,1);
+  const e=camProg<.5?2*camProg*camProg:-1+(4-2*camProg)*camProg;
+  camera.position.lerpVectors(camF,camT2,e);
+  controls.target.lerpVectors(camTF,camT3,e);
+};
+
+// ─── STEP CONTROLLER ─────────────────────────────────────────────────────
+let curStep=0;
+function goStep(id){
+  curStep=id; const s=STEPS[id];
+  document.getElementById('iname').textContent=s.name;
+  document.getElementById('itext').textContent=s.info;
+  moveCam(s.cam.pos,s.cam.tgt);
+  document.querySelectorAll('.si').forEach(el=>{
+    const i=parseInt(el.dataset.s);
+    el.classList.toggle('active',i===id);
+    el.classList.toggle('done',i<id);
+  });
+  s.run();
+}
+
+// ─── AUTO PLAY ────────────────────────────────────────────────────────────
+let playing = false;
+let playTimer = null;
+const STEP_MS = () => Math.max(400, 5000 / speedMult);
+
+function stopPlay() {
+  playing = false;
+  clearTimeout(playTimer); playTimer = null;
+  document.getElementById('bplay').textContent = '▶ Play';
+}
+function scheduleNext() {
+  clearTimeout(playTimer);
+  if (!playing) return;
+  playTimer = setTimeout(() => {
+    if (!playing) return;
+    goStep((curStep + 1) % STEPS.length);
+    scheduleNext();
+  }, STEP_MS());
+}
+
+document.getElementById('bplay').onclick = () => {
+  if (playing) { stopPlay(); return; }
+  playing = true;
+  document.getElementById('bplay').textContent = '⏸ Pause';
+  goStep((curStep + 1) % STEPS.length);
+  scheduleNext();
+};
+document.getElementById('bprev').onclick = () => { stopPlay(); goStep(Math.max(0, curStep - 1)); };
+document.getElementById('bnext').onclick = () => { stopPlay(); goStep(Math.min(STEPS.length - 1, curStep + 1)); };
+document.getElementById('breset').onclick = () => { stopPlay(); resetAll(); activeFile.position.set(-.3, .82, 3.0); goStep(0); };
+
+const spdIn = document.getElementById('spdinput');
+spdIn.addEventListener('input', () => {
+  speedMult = parseFloat(spdIn.value);
+  document.getElementById('spdval').textContent = speedMult.toFixed(1) + '×';
+  if (playing) { clearTimeout(playTimer); scheduleNext(); }
+});
+
+// ─── TOOLTIP ─────────────────────────────────────────────────────────────
+const ray=new THREE.Raycaster(), mp=new THREE.Vector2(), tt=document.getElementById('tt');
+canvas.addEventListener('mousemove',e=>{
+  mp.x=(e.clientX/innerWidth)*2-1; mp.y=-(e.clientY/innerHeight)*2+1;
+  ray.setFromCamera(mp,camera);
+  const hits=ray.intersectObjects(scene.children,true);
+  let found=null;
+  for(const h of hits){ let o=h.object; while(o){ if(o.userData.name&&(o.userData.info||o.userData.role)){found=o;break;} o=o.parent; } if(found)break; }
+  if(found){
+    tt.style.display='block'; tt.style.left=(e.clientX+12)+'px'; tt.style.top=(e.clientY-8)+'px';
+    tt.innerHTML=`<h4>${found.userData.name}</h4><p>${found.userData.info||found.userData.role}</p>`;
+  } else tt.style.display='none';
+});
+
+// ─── RESIZE ──────────────────────────────────────────────────────────────
+window.addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+// ─── RENDER LOOP ─────────────────────────────────────────────────────────
+// Collect scanner point lights once for LED pulse (avoids per-frame traverse)
+const scannerLights=[];
+scene.traverse(o=>{ if(o.isPointLight && o.color.r<0.1 && o.color.b>0.9) scannerLights.push(o); });
+
+let last=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min((now-last)/1000,.05); last=now;
+  tickCam(dt);
+  controls.update();
+  tickCharacters(dt, now/1000);
+  // Scanner LED pulse (cached lights, no per-frame traverse)
+  const pulse=.4+Math.sin(now*.005)*.3;
+  scannerLights.forEach(pl=>{ pl.intensity=pulse; });
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(loop);
+goStep(0);
+</script>
+</body>
+</html>
+
